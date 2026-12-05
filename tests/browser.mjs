@@ -1,0 +1,40 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { access, mkdir } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const port=8091;
+const server=spawn('python3',['-m','http.server',String(port),'--directory','dist'],{stdio:'ignore'});
+let browser;
+try {
+ for(let i=0;i<50;i++){try{const r=await fetch(`http://localhost:${port}`);if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ const candidates=[process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,`${process.env.HOME}/Library/Caches/ms-playwright/chromium-1187/chrome-mac/Chromium.app/Contents/MacOS/Chromium`].filter(Boolean);
+ let executablePath;for(const candidate of candidates){try{await access(candidate);executablePath=candidate;break;}catch{}}
+ browser=await chromium.launch({headless:true,executablePath});
+ const context=await browser.newContext({viewport:{width:1440,height:900}});
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(`http://localhost:${port}`);
+ await page.waitForFunction(()=>window.Module?._game_stat&&document.querySelector('#play').disabled===false);
+ await page.evaluate(()=>navigator.serviceWorker.ready);
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await mkdir('.build',{recursive:true});await page.screenshot({path:'.build/menu.png'});
+ assert.equal(await page.locator('#runtime').textContent(),'ENGINE ONLINE');
+ await page.locator('#settings-open').click();await page.locator('#sensitivity').fill('1.4');await page.locator('#settings .close').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('erim-settings')).sensitivity),1.4);
+ await page.locator('#play').click();await page.waitForFunction(()=>Module._game_stat(5)===1);
+ await page.keyboard.down('w');await page.waitForTimeout(350);await page.keyboard.up('w');
+ await page.mouse.down();await page.waitForTimeout(300);await page.mouse.up();
+ assert.ok(await page.evaluate(()=>Module._game_stat(1))<30,'shooting consumes ammunition');
+ await page.keyboard.press('r');await page.waitForTimeout(1700);
+ assert.equal(await page.evaluate(()=>Module._game_stat(1)),30,'reload completes');
+ await page.screenshot({path:'.build/game.png'});
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>Module._game_stat(5)===0);
+ const secs=await page.evaluate(()=>Module._game_stat(4));await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>Module._game_stat(4)),secs);
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'.build/mobile.png'});
+ const overflow=await page.evaluate(()=>document.querySelector('#play').getBoundingClientRect().right>innerWidth);assert.equal(overflow,false);
+ await context.setOffline(true);await page.reload();await page.waitForFunction(()=>document.querySelector('#play').disabled===false);
+ assert.equal(await page.locator('#runtime').textContent(),'ENGINE ONLINE','offline reload boots WASM');
+ await context.setOffline(false);
+ assert.deepEqual(errors,[]);
+ const mobile=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true});const touchPage=await mobile.newPage();await touchPage.goto(`http://localhost:${port}`);await touchPage.waitForFunction(()=>document.querySelector('#play').disabled===false);await touchPage.locator('#play').tap();await touchPage.waitForFunction(()=>Module._game_stat(5)===1);assert.equal(await touchPage.locator('#touch-controls').isVisible(),true);await touchPage.locator('#touch-fire').tap();await touchPage.locator('#mobile-pause').tap();await touchPage.waitForFunction(()=>Module._game_stat(5)===0);await mobile.close();
+ console.log('Browser tests passed: WASM boot, settings, movement, firing, reload, pause, responsive layout, offline WASM reload, touch controls.');
+} finally {await browser?.close();server.kill();}
