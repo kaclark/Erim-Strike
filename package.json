@@ -5,7 +5,7 @@
   "description": "SDL2 / WebAssembly block arena shooter PWA",
   "scripts": {
     "build": "bash scripts/build.sh",
-    "dev": "python3 -m http.server 8080 --directory dist",
+    "dev": "python3 -m http.server 8080 --bind 127.0.0.1 --directory dist",
     "start": "npm run dev",
     "check": "node --check web/app.js && node --check web/sw.js",
     "test": "node tests/browser.mjs",

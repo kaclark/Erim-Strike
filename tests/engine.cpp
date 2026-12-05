@@ -14,9 +14,11 @@ int main() {
   update(.016f);
   keys[SDL_SCANCODE_SPACE] = false;
   assert(player.y > 1.65f);
-  for (int i = 0; i < 90; ++i) update(.016f);
+  for (int i = 0; i < 90; ++i)
+    update(.016f);
   assert(std::abs(player.y - 1.65f) < .001f);
   reset();
+  pitch = 0;
   // An unobstructed headshot damages a bot, a second shot eliminates it.
   for (auto &b : bots)
     b.hp = 0;
@@ -28,6 +30,15 @@ int main() {
   fireTime = 0;
   shoot();
   assert(kills == 1 && bots[0].hp <= 0);
+  // Elevated targets use their own head height, rather than world height.
+  bots[0].p = {0, 6.65f, 10};
+  bots[0].hp = 100;
+  pitch = std::atan2(4.f, 7.f);
+  fireTime = 0;
+  shoot();
+  assert(bots[0].hp == 66);
+  pitch = 0;
+  bots[0].p = {0, 1.65f, 10};
   // Solid cover occludes hitscan shots.
   bots[0].hp = 100;
   arena.push_back({{-.5f, 0, 11}, {.5f, 3, 12}, {1, 1, 1}});
@@ -56,6 +67,72 @@ int main() {
   assert(!playing && remaining == 0);
   reset();
   assert(kills == 0 && deaths == 0 && remaining == 180 && health == 100);
+  // All bot spawn points must be outside solid cover.
+  for (int i = 0; i < 7; i++) {
+    Bot b;
+    spawn(b, i);
+    assert(!collide(b.p));
+  }
+  // Follow the chute from ground level onto the first deck.
+  for (auto &b : bots) {
+    b.hp = 0;
+    b.respawn = 100;
+  }
+  player = {-2.45f, 1.65f, 12.15f};
+  yaw = PI;
+  vy = 0;
+  keys[SDL_SCANCODE_W] = true;
+  for (int i = 0; i < 121; i++)
+    update(.016f);
+  keys[SDL_SCANCODE_W] = false;
+  assert(player.z < 3.4f && player.y > 5.1f);
+  // Its upper chute reaches the top without hitting the underside of the deck.
+  player = {-2.95f, 5.15f, -3.45f};
+  yaw = 0;
+  vy = 0;
+  keys[SDL_SCANCODE_W] = true;
+  for (int i = 0; i < 74; i++)
+    update(.016f);
+  keys[SDL_SCANCODE_W] = false;
+  assert(player.z > 1.9f && player.y > 10.5f);
+  // Step off a platform and fall to the floor.
+  player = {4, 7, 5};
+  vy = 0;
+  for (int i = 0; i < 120; i++)
+    update(.016f);
+  assert(std::abs(player.y - 1.65f) < .001f);
+  // Climbing the lower ladder exits safely onto its deck.
+  player = {3.72f, 1.65f, 0};
+  vy = 0;
+  keys[SDL_SCANCODE_W] = true;
+  for (int i = 0; i < 65; i++)
+    update(.016f);
+  keys[SDL_SCANCODE_W] = false;
+  assert(player.y >= 5.14f && !collide(player));
+  // The upper ladder lands on the top deck and also permits descent.
+  player = {2.48f, 5.15f, 0};
+  keys[SDL_SCANCODE_W] = true;
+  for (int i = 0; i < 103; i++)
+    update(.016f);
+  keys[SDL_SCANCODE_W] = false;
+  assert(player.y >= 10.64f && !collide(player));
+  player = {2.48f, 10.65f, 0};
+  keys[SDL_SCANCODE_S] = true;
+  for (int i = 0; i < 103; i++)
+    update(.016f);
+  keys[SDL_SCANCODE_S] = false;
+  assert(std::abs(player.y - 5.15f) < .02f);
+  // Jumping inside the container tunnel cannot pass through its roof.
+  player = {-12, 1.65f, 2};
+  vy = 0;
+  keys[SDL_SCANCODE_SPACE] = true;
+  for (int i = 0; i < 90; i++) {
+    update(.016f);
+    keys[SDL_SCANCODE_SPACE] = false;
+    assert(player.y + .15f <= 2.531f);
+  }
+  assert(wallDistance({-2.45f, 5, 8}, {0, -1, 0}) < 5);
   printf("Engine tests passed: collision, hitscan, cover, reload, pause, "
-         "respawn, round end, restart.\n");
+         "respawn, round end, restart, spawns, ramps, ladders, elevated hits, "
+         "ceilings.\n");
 }
