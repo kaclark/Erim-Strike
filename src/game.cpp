@@ -51,7 +51,7 @@ std::array<Bot, 5> bots;
 V player{0, 1.65f, 13};
 float yaw = PI, pitch = 0, vy = 0, clockTime = 0, remaining = 180,
       reloadTime = 0, fireTime = 0, flash = 0, hitTime = 0, hurt = 0, dead = 0,
-      bob = 0;
+      bob = 0, aimBlend = 0;
 int health = 100, ammo = 30, kills = 0, deaths = 0, fps = 60;
 bool playing = false, started = false, fire = false, ads = false,
      keys[512] = {};
@@ -337,8 +337,10 @@ void cuboid(V p, float w, float h, float d, Color c, bool local = false) {
       {{p.x - w / 2, p.y, p.z - d / 2}, {p.x + w / 2, p.y + h, p.z + d / 2}, c},
       local);
 }
+#include "ak47.h"
+
 void render() {
-  focal = ads ? 580 : 440;
+  focal = 440 + 140 * aimBlend;
   for (int y = 0; y < H; y++) {
     Color sky{int(129 + y * .12f), int(174 + y * .065f), int(182 + y * .025f)};
     std::fill(pixels.begin() + y * W, pixels.begin() + (y + 1) * W, rgb(sky));
@@ -360,22 +362,12 @@ void render() {
       cuboid({p.x + .47f, .85f, p.z}, .23f, .55f, .3f, {184, 79, 44});
       cuboid({p.x, 1, p.z - .4f}, .18f, .18f, .8f, {38, 48, 52});
     }
-  // The weapon is also rendered by the C++ engine, in camera space.
+  // Draw the full AK view model in camera space, above the world depth buffer.
   depth.fill(0);
-  float sway = playing ? std::sin(bob) * .009f : 0;
-  float rx = ads ? .025f : .28f,
-        ry = -.29f + sway -
-             (reloadTime > 0 ? .16f * std::sin(reloadTime / 1.5f * PI) : 0),
-        kick = flash > 0 ? .07f : 0;
-  cuboid({rx + .12f, ry - .18f, .6f}, .19f, .25f, .2f, {167, 123, 88}, true);
-  cuboid({rx, ry - .08f, .68f - kick}, .19f, .18f, .65f, {38, 49, 54}, true);
-  cuboid({rx, ry + .07f, .76f - kick}, .21f, .075f, .52f, {76, 94, 92}, true);
-  cuboid({rx, ry - .24f, .64f}, .12f, .25f, .15f, {29, 39, 45}, true);
-  cuboid({rx, ry + .14f, .83f - kick}, .055f, .08f, .055f, {26, 37, 40}, true);
-  cuboid({rx, ry + .025f, 1.16f - kick}, .08f, .08f, .35f, {29, 37, 40}, true);
-  if (flash > 0)
-    cuboid({rx, ry + .02f, 1.4f - kick}, .18f, .19f, .1f, {255, 219, 111},
-           true);
+  float sway = playing ? std::sin(bob) * .006f * (1 - aimBlend) : 0;
+  float reloadPose = reloadTime > 0 ? std::sin(reloadTime / 1.5f * PI) : 0;
+  float recoil = flash / .07f;
+  drawAK47(aimBlend, sway, reloadPose, recoil, flash > 0);
   SDL_UpdateTexture(texture, nullptr, pixels.data(), W * 4);
   SDL_RenderClear(renderer);
   SDL_RenderCopy(renderer, texture, nullptr, nullptr);
@@ -383,6 +375,7 @@ void render() {
 }
 void update(float dt) {
   clockTime += dt;
+  aimBlend += ((ads ? 1.f : 0.f) - aimBlend) * std::min(1.f, dt * 15.f);
   flash = std::max(0.f, flash - dt);
   hitTime = std::max(0.f, hitTime - dt);
   hurt = std::max(0.f, hurt - dt);
