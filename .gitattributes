@@ -1,0 +1,7 @@
+# These headers belong to the C11 engine; .h is shared by C and C++.
+*.c linguist-language=C
+*.h linguist-language=C
+
+# Count authored sources rather than build output and third-party Lua sources.
+dist/** linguist-generated=true
+vendor/** linguist-vendored=true
