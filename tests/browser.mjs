@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { access, mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const port=8091;
-const server=spawn('python3',['-m','http.server',String(port),'--directory','dist'],{stdio:'ignore'});
+const server=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
 let browser;
 try {
  for(let i=0;i<50;i++){try{const r=await fetch(`http://localhost:${port}`);if(r.ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}

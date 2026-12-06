@@ -2,14 +2,15 @@
   "name": "erim-strike",
   "version": "1.0.0",
   "private": true,
-  "description": "SDL2 / WebAssembly block arena shooter PWA",
+  "description": "C11 / Lua / SDL2 / WebAssembly block arena shooter PWA",
   "scripts": {
     "build": "bash scripts/build.sh",
     "dev": "python3 -m http.server 8080 --bind 127.0.0.1 --directory dist",
     "start": "npm run dev",
     "check": "node --check web/app.js && node --check web/sw.js",
     "test": "node tests/browser.mjs",
-    "test:native": "bash scripts/test-native.sh"
+    "test:native": "bash scripts/test-native.sh",
+    "build:native": "bash scripts/build-native.sh"
   },
   "devDependencies": {
     "playwright": "^1.56.1"

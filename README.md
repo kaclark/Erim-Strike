@@ -2,7 +2,7 @@
 
 Local hosting only. Do not publish or upload this project to ChatGPT Sites.
 
-A browser-playable block arena shooter. The C++ game runs entirely in WebAssembly: software 3D rendering, collision, movement, jumping, bot AI, hitscan combat, reloads, sound synthesis, respawns, and round timing. SDL2 supplies the window, input, texture presentation, and audio. JavaScript supplies menus, HUD presentation, pointer lock, touch input, and PWA installation.
+A browser-playable block arena shooter. The C11 engine and embedded Lua gameplay scripts run entirely in WebAssembly: software 3D rendering, collision, movement, jumping, bot AI, hitscan combat, reloads, sound synthesis, respawns, and round timing. SDL2 supplies the window, input, texture presentation, and audio. JavaScript supplies menus, HUD presentation, pointer lock, touch input, and PWA installation.
 
 ## Build and play
 
@@ -17,6 +17,14 @@ npm start
 Open **http://localhost:8080**. The build downloads Emscripten's official SDL2 port the first time. Other platforms can install the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html), activate it, then run the same npm commands. Python 3 is used for the development server.
 
 `dist/` contains the complete static game, including `engine.js` and `engine.wasm`. Serve it with HTTPS (or localhost) so the service worker can install. No backend, CDN, cross-origin isolation, or runtime dependency downloads are required. Fonts and icons are bundled. After the first successful load and service-worker activation, the complete game works offline. Supported browsers expose an Install button; Safari users can use Add to Home Screen.
+
+## C and Lua
+
+`emcc` compiles all engine and Lua interpreter sources as C11 into `engine.wasm`. There are no C++ source files or C++ runtime dependencies. SDL2, rendering, collision, navigation, input, and sound remain in C. The browser JavaScript handles the menus, HUD, touch controls, and PWA shell.
+
+Edit `gameplay/rules.lua` to change game rules. Its `wave`, `damage`, `hit_points`, `pickup`, and `can_buy_ammo` functions run inside Lua in the same WebAssembly engine. The C bridge checks script errors and return values. Lua runs on the game thread; the SDL audio callback does not call Lua.
+
+After a Lua edit, run `npm run build` and reload the local game. The script is embedded at build time, so it also works offline without fetching scripts. Native builds load the file from the project root at startup and only require a restart after Lua changes. Lua is vendored from the [official Lua source release](https://www.lua.org/ftp/lua-5.5.1.tar.gz); a separate Lua installation is unnecessary.
 
 ## Map
 
@@ -45,7 +53,8 @@ Start with a 30-round AK magazine, 150 reserve rounds, and 500 points. Hits awar
 
 ```sh
 npm run check
-npm test                 # browser integration; builds dist first
+npm run test:native      # strict C11 mechanics and Lua integration tests
+npm test                 # browser integration; run npm run build first
 ```
 
 Browser tests use Playwright Chromium. If needed, install it with `npx playwright install chromium`.
@@ -57,14 +66,18 @@ brew install sdl2 pkg-config
 bash scripts/test-native.sh
 ```
 
-For the native game, compile `src/game.cpp` with C++17 and `pkg-config --cflags --libs sdl2`. Press Enter to start.
+For the native game, run `npm run build:native`, then run `.build/erim-strike` from the project root. Press Enter to start. Both builds use a C compiler in C11 mode.
 
 ## Layout
 
-- `src/game.cpp`: engine and SDL2 entry point.
+- `src/game.c`: C engine and SDL2 entry point.
+- `src/core.h`: C arrays and allocation helpers.
+- `src/rules.c`, `src/rules.h`: embedded Lua runtime and typed gameplay bridge.
+- `gameplay/rules.lua`: session settings, wave scaling, damage, points, pickups, and purchases.
+- `vendor/lua/`: pinned Lua 5.5.1 C sources and license.
 - `src/rust_map.h`: procedural oil-yard geometry and traversal routes.
 - `src/ak47.h`: AK-47 view model.
-- `src/zombies.h`: survival rounds, horde navigation, points, ammo, and pickups.
+- `src/zombies.h`: C horde navigation and survival simulation using Lua rules.
 - `src/zombie_render.h`: undead characters and interactive props.
 - `web/`: browser shell, manifest, service worker, local fonts, icons.
 - `scripts/build.sh`: optimized Emscripten build.
