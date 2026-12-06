@@ -1,10 +1,18 @@
 # Erim Strike
 
-Local hosting only. Do not publish or upload this project to ChatGPT Sites.
-
 A browser-playable block arena shooter. The C11 engine and embedded Lua gameplay scripts run entirely in WebAssembly: software 3D rendering, collision, movement, jumping, bot AI, hitscan combat, reloads, sound synthesis, respawns, and round timing. SDL2 supplies the window, input, texture presentation, and audio. JavaScript supplies menus, HUD presentation, pointer lock, touch input, and PWA installation.
 
 ## Build and play
+
+With Docker Desktop running:
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open **http://localhost:8080**. Docker compiles the C and Lua engine with Emscripten and serves the resulting PWA. No host Emscripten or Node installation is needed. After source or Lua changes, run the same command to rebuild. Stop it with `docker compose down`.
+
+To build and serve without Docker:
 
 ```sh
 # macOS

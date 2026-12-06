@@ -75,7 +75,7 @@ Uint32 pixels[W * H];
 float depth[W * H];
 BoxArray arena;
 Bot bots[5];
-V player = (V){0, 1.65f, 17};
+V player = {0, 1.65f, 17};
 float yaw = PI, pitch = .13f, vy = 0, clockTime = 0, remaining = 180,
       reloadTime = 0, fireTime = 0, flash = 0, hitTime = 0, hurt = 0, dead = 0,
       bob = 0, aimBlend = 0;

@@ -2,21 +2,34 @@ name: Build WebAssembly game
 on: [push, pull_request, workflow_dispatch]
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Playwright 1.56 supports Ubuntu 24.04; ubuntu-latest now selects 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 'latest'
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev pkg-config
       - run: npm ci
-      - run: npm run check && npm run test:native && npm run build
+      - name: Check browser scripts
+        run: npm run check
+      - name: Test C11 engine and Lua rules
+        env:
+          CC: gcc
+        run: npm run test:native
+      - name: Build and start game with Compose
+        run: docker compose up -d --build --wait
+      - name: Export built WebAssembly assets
+        run: docker compose cp game:/app/dist/. ./dist/
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - name: Test browser and offline play
+        env:
+          ERIM_TEST_URL: http://127.0.0.1:8080
+        run: npm test
       - uses: actions/upload-artifact@v4
         with:
           name: erim-strike-web
           path: dist/
+      - name: Stop game container
+        if: always()
+        run: docker compose down
