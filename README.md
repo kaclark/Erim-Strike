@@ -12,6 +12,8 @@ docker compose up -d --build --wait
 
 Open **http://localhost:8080**. Docker compiles the C and Lua engine with Emscripten and serves the resulting PWA. No host Emscripten or Node installation is needed. After source or Lua changes, run the same command to rebuild. Stop it with `docker compose down`.
 
+If port 8080 is occupied, set `ERIM_PORT=8082` in a local `.env` file and use **http://localhost:8082** instead.
+
 To build and serve without Docker:
 
 ```sh
